@@ -1260,7 +1260,7 @@ No file or variants found for asset: images/a_dot_burr.jpeg.
   );
 
   testUsingContext(
-      'shorebird.yaml is updated when SHOREBIRD_PUBLIC_KEY env var is set',
+      'patchwing.yaml is updated when SHOREBIRD_PUBLIC_KEY env var is set',
       () async {
     final FakeVisualStudio fakeVisualStudio = FakeVisualStudio();
     final BuildWindowsCommand command = BuildWindowsCommand(
@@ -1269,7 +1269,7 @@ No file or variants found for asset: images/a_dot_burr.jpeg.
       ..visualStudioOverride = fakeVisualStudio;
     setUpMockProjectFilesForBuild();
     final File shorebirdYamlFile = fileSystem.file(
-      r'build\windows\x64\runner\Release\data\flutter_assets\shorebird.yaml',
+      r'build\windows\x64\runner\Release\data\flutter_assets\patchwing.yaml',
     )
       ..createSync(recursive: true)
       ..writeAsStringSync('app_id: my-app-id');

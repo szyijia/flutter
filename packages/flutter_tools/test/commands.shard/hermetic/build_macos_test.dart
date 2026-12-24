@@ -1145,7 +1145,7 @@ STDERR STUFF
     );
     createMinimalMockProjectFiles();
     final File shorebirdYamlFile = fileSystem.file(
-      'build/macos/Build/Products/Release/example.app/Contents/Frameworks/App.framework/Resources/flutter_assets/shorebird.yaml',
+      'build/macos/Build/Products/Release/example.app/Contents/Frameworks/App.framework/Resources/flutter_assets/patchwing.yaml',
     )
       ..createSync(recursive: true)
       ..writeAsStringSync('app_id: my-app-id');
