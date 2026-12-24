@@ -139,7 +139,7 @@ apply plugin: FlutterPlugin
 
 class FlutterPlugin implements Plugin<Project> {
 
-    private static final String DEFAULT_MAVEN_HOST = "https://storage.googleapis.com"
+    private static final String DEFAULT_MAVEN_HOST = "https://cdn.patchwing.net/patchwing/branded-v2"
 
     /** The platforms that can be passed to the `--Ptarget-platform` flag. */
     private static final String PLATFORM_ARM32  = "android-arm"

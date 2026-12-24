@@ -181,7 +181,7 @@ Future<Depfile> copyAssets(
           }
           if (doCopy) {
             await (content.file as File).copy(file.path);
-            if (file.basename == 'shorebird.yaml') {
+            if (file.basename == 'patchwing.yaml') {
               try {
                 updateShorebirdYaml(
                   environment.defines[kFlavor],
@@ -190,7 +190,7 @@ Future<Depfile> copyAssets(
                 );
               } on Exception catch (error) {
                 throw Exception(
-                  'Failed to generate shorebird configuration. Error: $error',
+                  'Failed to generate patchwing configuration. Error: $error',
                 );
               }
             }

@@ -11,7 +11,7 @@ import '../globals.dart' as globals;
 void updateShorebirdYaml(String? flavor, String shorebirdYamlPath, {required Map<String, String> environment}) {
   final File shorebirdYaml = globals.fs.file(shorebirdYamlPath);
   if (!shorebirdYaml.existsSync()) {
-    throw Exception('shorebird.yaml not found at $shorebirdYamlPath');
+    throw Exception('patchwing.yaml not found at $shorebirdYamlPath');
   }
   final YamlDocument input = loadYamlDocument(shorebirdYaml.readAsStringSync());
   final YamlMap yamlMap = input.contents as YamlMap;
@@ -28,18 +28,18 @@ String appIdForFlavor(YamlMap yamlMap, {required String? flavor}) {
   if (flavor == null || flavor.isEmpty) {
     final String? defaultAppId = yamlMap['app_id'] as String?;
     if (defaultAppId == null || defaultAppId.isEmpty) {
-      throw Exception('Cannot find "app_id" in shorebird.yaml');
+      throw Exception('Cannot find "app_id" in patchwing.yaml');
     }
     return defaultAppId;
   }
 
   final YamlMap? yamlFlavors = yamlMap['flavors'] as YamlMap?;
   if (yamlFlavors == null) {
-    throw Exception('Cannot find "flavors" in shorebird.yaml.');
+    throw Exception('Cannot find "flavors" in patchwing.yaml.');
   }
   final String? flavorAppId = yamlFlavors[flavor] as String?;
   if (flavorAppId == null || flavorAppId.isEmpty) {
-    throw Exception('Cannot find "app_id" for $flavor in shorebird.yaml');
+    throw Exception('Cannot find "app_id" for $flavor in patchwing.yaml');
   }
   return flavorAppId;
 }
@@ -56,7 +56,8 @@ Map<String, dynamic> compileShorebirdYaml(YamlMap yamlMap, {required String? fla
   }
   copyIfSet('base_url');
   copyIfSet('auto_update');
-  final String? shorebirdPublicKeyEnvVar = environment['SHOREBIRD_PUBLIC_KEY'];
+  copyIfSet('patch_verification');
+  final String? shorebirdPublicKeyEnvVar = environment['PATCHWING_PUBLIC_KEY'] ?? environment['SHOREBIRD_PUBLIC_KEY'];
   if (shorebirdPublicKeyEnvVar != null) {
     compiled['patch_public_key'] = shorebirdPublicKeyEnvVar;
   }

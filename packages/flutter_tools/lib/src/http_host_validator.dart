@@ -11,7 +11,7 @@ import 'doctor_validator.dart';
 import 'features.dart';
 
 /// Common Flutter HTTP hosts.
-const String kCloudHost = 'https://storage.googleapis.com/';
+const String kCloudHost = 'https://cdn.patchwing.net/patchwing/branded-v2/';
 const String kCocoaPods = 'https://cocoapods.org/';
 const String kGitHub = 'https://github.com/';
 const String kMaven = 'https://maven.google.com/';
