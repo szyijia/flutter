@@ -153,6 +153,11 @@ abstract class AotAssemblyBase extends Target {
     maybeCopy('App.dispatch_table.json');
     maybeCopy('App.ft.link');
     maybeCopy('App.field_table.json');
+    maybeCopy('App.dd.link');
+    maybeCopy('App.dd_callers.link');
+    maybeCopy('App.dd_identity.link');
+    maybeCopy('App.dd_slots.link');
+    maybeCopy('App.dd_resolution.tsv');
   }
 }
 

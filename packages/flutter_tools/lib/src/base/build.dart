@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import 'dart:io' show Platform;
+
 import 'package:process/process.dart';
 
 import '../artifacts.dart';
@@ -51,6 +53,54 @@ class GenSnapshot {
     '         See dartbug.com/30524 for more information.',
   };
 
+  /// Returns the path to an analyze_snapshot binary that matches gen_snapshot's
+  /// SDK version, or null if no matching binary can be found.
+  String? getAnalyzeSnapshotPath(
+    SnapshotType snapshotType,
+    DarwinArch? darwinArch,
+    FileSystem fileSystem,
+  ) {
+    String genSnapshotPath = getSnapshotterPath(snapshotType);
+    final String analyzeName;
+    if (snapshotType.platform == TargetPlatform.ios ||
+        snapshotType.platform == TargetPlatform.darwin) {
+      genSnapshotPath += '_${darwinArch!.dartName}';
+      analyzeName = 'analyze_snapshot_${darwinArch.dartName}';
+    } else {
+      analyzeName = 'analyze_snapshot';
+    }
+    final String? genVersion = _probeSdkVersion(genSnapshotPath, '--version');
+    final String dir = fileSystem.path.dirname(genSnapshotPath);
+    for (final String candidate in <String>[
+      fileSystem.path.join(dir, analyzeName),
+      fileSystem.path.join(dir, '..', analyzeName),
+    ]) {
+      if (!fileSystem.file(candidate).existsSync()) {
+        continue;
+      }
+      if (genVersion == null) {
+        return candidate;
+      }
+      final String? candidateVersion = _probeSdkVersion(candidate, '--sdk_version');
+      if (candidateVersion == genVersion) {
+        return candidate;
+      }
+    }
+    return null;
+  }
+
+  /// Runs [binary] with [versionFlag] and returns the trimmed stderr output,
+  /// or null if the binary couldn't be invoked or printed nothing.
+  String? _probeSdkVersion(String binary, String versionFlag) {
+    try {
+      final RunResult result = _processUtils.runSync(<String>[binary, versionFlag]);
+      final String stderr = result.stderr.trim();
+      return stderr.isEmpty ? null : stderr;
+    } on Exception {
+      return null;
+    }
+  }
+
   Future<int> run({
     required SnapshotType snapshotType,
     DarwinArch? darwinArch,
@@ -90,6 +140,7 @@ class AOTSnapshotter {
   }) : _logger = logger,
       _fileSystem = fileSystem,
       _xcode = xcode,
+      _processUtils = ProcessUtils(logger: logger, processManager: processManager),
       _genSnapshot = GenSnapshot(
         artifacts: artifacts,
         processManager: processManager,
@@ -99,6 +150,7 @@ class AOTSnapshotter {
   final Logger _logger;
   final FileSystem _fileSystem;
   final Xcode _xcode;
+  final ProcessUtils _processUtils;
   final GenSnapshot _genSnapshot;
 
   /// If true then AOTSnapshotter would report timings for individual building
@@ -232,6 +284,24 @@ class AOTSnapshotter {
     genSnapshotArgs.add(mainPath);
 
     final SnapshotType snapshotType = SnapshotType(platform, buildMode);
+
+    final bool usesLinker = platform == TargetPlatform.ios || platform == TargetPlatform.darwin;
+    final int ddMaxBytes = _readDdMaxBytes();
+    final bool ddPassSupported = platform != TargetPlatform.darwin;
+    if (ddMaxBytes > 0 && usesLinker && ddPassSupported) {
+      final int pass1Exit = await _runDdAnalysisPass(
+        snapshotType: snapshotType,
+        darwinArch: darwinArch,
+        outputDir: outputDir,
+        baseGenSnapshotArgs: genSnapshotArgs,
+        mainPath: mainPath,
+        ddMaxBytes: ddMaxBytes,
+      );
+      if (pass1Exit != 0) {
+        return pass1Exit;
+      }
+    }
+
     final int genSnapshotExitCode = await _genSnapshot.run(
       snapshotType: snapshotType,
       additionalArgs: genSnapshotArgs,
@@ -258,6 +328,130 @@ class AOTSnapshotter {
     } else {
       return 0;
     }
+  }
+
+  /// Reads the DD max-bytes limit from dart-define or process environment.
+  /// Returns 0 if unset, malformed, or non-positive, which signals "no DD pass."
+  int _readDdMaxBytes() {
+    const String fromPatchwingDefine = String.fromEnvironment('PATCHWING_DD_MAX_BYTES');
+    const String fromDefine = String.fromEnvironment('SHOREBIRD_DD_MAX_BYTES');
+    final String? raw = fromPatchwingDefine.isNotEmpty
+        ? fromPatchwingDefine
+        : (fromDefine.isNotEmpty
+            ? fromDefine
+            : (Platform.environment['PATCHWING_DD_MAX_BYTES'] ??
+                Platform.environment['SHOREBIRD_DD_MAX_BYTES']));
+    return int.tryParse(raw ?? '') ?? 0;
+  }
+
+  /// Runs the DD analysis pass: gen_snapshot -> ELF + DD identity, then
+  /// analyze_snapshot to compute the DD table, caller links, and slot mapping.
+  /// On success, mutates [baseGenSnapshotArgs] to add `--dd_slot_mapping=...`
+  /// before [mainPath] so the subsequent gen_snapshot run picks it up.
+  Future<int> _runDdAnalysisPass({
+    required SnapshotType snapshotType,
+    required DarwinArch? darwinArch,
+    required Directory outputDir,
+    required List<String> baseGenSnapshotArgs,
+    required String mainPath,
+    required int ddMaxBytes,
+  }) async {
+    _logger.printTrace('DD 2-pass build: dd_max_bytes=$ddMaxBytes');
+
+    String linkPath(String name) => _fileSystem.path.join(outputDir.parent.path, name);
+    final String elfForAnalysis = linkPath('App_dd_analysis.so');
+    final String ddIdentityPath = linkPath('App.dd_identity.link');
+    final String ddTablePath = linkPath('App.dd.link');
+    final String ddCallerLinksPath = linkPath('App.dd_callers.link');
+    final String ddSlotMappingPath = linkPath('App.dd_slots.link');
+    final String ddResolutionPath = linkPath('App.dd_resolution.tsv');
+
+    final List<String> elfArgs = <String>[
+      ...baseGenSnapshotArgs.where(
+        (String a) =>
+            a != mainPath &&
+            !a.startsWith('--snapshot_kind=') &&
+            !a.startsWith('--assembly=') &&
+            !a.startsWith('--elf='),
+      ),
+      '--snapshot_kind=app-aot-elf',
+      '--elf=$elfForAnalysis',
+      '--print_dd_function_identity_to=$ddIdentityPath',
+      mainPath,
+    ];
+    final int pass1Exit = await _genSnapshot.run(
+      snapshotType: snapshotType,
+      additionalArgs: elfArgs,
+      darwinArch: darwinArch,
+    );
+    if (pass1Exit != 0) {
+      _logger.printError('DD pass 1 (ELF for analysis) failed with exit code $pass1Exit');
+      return pass1Exit;
+    }
+
+    final String? analyzeSnapshotPath = _genSnapshot.getAnalyzeSnapshotPath(
+      snapshotType,
+      darwinArch,
+      _fileSystem,
+    );
+    if (analyzeSnapshotPath == null) {
+      _logger.printError(
+        'DD pass: could not find an analyze_snapshot binary whose --sdk_version '
+        'matches gen_snapshot. Aborting the build to avoid shipping a release '
+        'without DD activation.',
+      );
+      _fileSystem.file(elfForAnalysis).deleteSync();
+      return 1;
+    }
+
+    final int ddTableExit = await _processUtils.stream(<String>[
+      analyzeSnapshotPath,
+      '--compute_dd_table=$ddTablePath',
+      '--dd_caller_links=$ddCallerLinksPath',
+      '--dd_max_bytes=$ddMaxBytes',
+      elfForAnalysis,
+    ]);
+    if (ddTableExit != 0) {
+      _logger.printError(
+        'DD pass: analyze_snapshot --compute_dd_table failed with exit code $ddTableExit.',
+      );
+      _fileSystem.file(elfForAnalysis).deleteSync();
+      return ddTableExit;
+    }
+
+    final int ddSlotMappingExit = await _processUtils.stream(<String>[
+      analyzeSnapshotPath,
+      '--compute_dd_slot_mapping=$ddSlotMappingPath',
+      '--dd_table_data=$ddTablePath',
+      '--dd_caller_links=$ddCallerLinksPath',
+      '--dd_function_identity=$ddIdentityPath',
+      elfForAnalysis,
+    ]);
+    if (ddSlotMappingExit != 0) {
+      _logger.printError(
+        'DD pass: analyze_snapshot --compute_dd_slot_mapping failed with exit code $ddSlotMappingExit.',
+      );
+      _fileSystem.file(elfForAnalysis).deleteSync();
+      return ddSlotMappingExit;
+    }
+
+    if (!_fileSystem.file(ddSlotMappingPath).existsSync()) {
+      _logger.printError(
+        'DD pass: analyze_snapshot --compute_dd_slot_mapping reported success '
+        'but $ddSlotMappingPath was not produced.',
+      );
+      _fileSystem.file(elfForAnalysis).deleteSync();
+      return 1;
+    }
+    final int mainPathIndex = baseGenSnapshotArgs.indexOf(mainPath);
+    baseGenSnapshotArgs.insertAll(mainPathIndex, <String>[
+      '--dd_slot_mapping=$ddSlotMappingPath',
+      '--print_dd_resolution_to=$ddResolutionPath',
+    ]);
+    _logger.printTrace('DD 2-pass build: added --dd_slot_mapping and --print_dd_resolution_to');
+
+    _fileSystem.file(elfForAnalysis).deleteSync();
+    return 0;
   }
 
   /// Builds an iOS or macOS framework at [outputPath]/App.framework from the assembly
