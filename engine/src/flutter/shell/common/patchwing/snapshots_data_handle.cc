@@ -1,4 +1,4 @@
-#include "flutter/shell/common/shorebird/snapshots_data_handle.h"
+#include "flutter/shell/common/patchwing/snapshots_data_handle.h"
 
 #include "third_party/dart/runtime/include/dart_native_api.h"
 
@@ -86,6 +86,23 @@ std::unique_ptr<SnapshotsDataHandle> SnapshotsDataHandle::createForSnapshots(
     const DartSnapshot& isolate_snapshot) {
   // This needs to match the order in which the blobs are written out in
   // analyze_snapshot --dump_blobs
+  auto vm_data = DataMapping(vm_snapshot);
+  auto iso_data = DataMapping(isolate_snapshot);
+  auto vm_insns = InstructionsMapping(vm_snapshot);
+  auto iso_insns = InstructionsMapping(isolate_snapshot);
+
+  // Per-blob observability for the base byte stream the updater is about to
+  // patch against. Logged at every patch-apply attempt so customer syslogs
+  // include the exact sizes the bipatch state machine sees — directly
+  // comparable to the host's `aot_tools dump_blobs` extraction.
+  FML_LOG(INFO) << "[patchwing] SnapshotsDataHandle blob sizes: vm_data="
+                << vm_data->GetSize() << "b iso_data=" << iso_data->GetSize()
+                << "b vm_instructions=" << vm_insns->GetSize()
+                << "b iso_instructions=" << iso_insns->GetSize() << "b total="
+                << (vm_data->GetSize() + iso_data->GetSize() +
+                    vm_insns->GetSize() + iso_insns->GetSize())
+                << "b";
+
   std::vector<std::unique_ptr<fml::Mapping>> blobs;
   blobs.push_back(DataMapping(vm_snapshot));
   blobs.push_back(DataMapping(isolate_snapshot));
