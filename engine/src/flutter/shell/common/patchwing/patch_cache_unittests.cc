@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "flutter/runtime/shorebird/patch_cache.h"
+#include "flutter/runtime/patchwing/patch_cache.h"
 
 #include <cstring>
 #include <memory>
@@ -13,7 +13,7 @@
 #include "flutter/fml/mapping.h"
 #include "flutter/fml/paths.h"
 #include "flutter/runtime/dart_snapshot.h"
-#include "flutter/runtime/shorebird/patch_mapping.h"
+#include "flutter/runtime/patchwing/patch_mapping.h"
 #include "gtest/gtest.h"
 
 namespace flutter {

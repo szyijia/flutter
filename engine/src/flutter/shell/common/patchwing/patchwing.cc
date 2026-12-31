@@ -1,5 +1,5 @@
 
-#include "flutter/shell/common/shorebird/shorebird.h"
+#include "flutter/shell/common/patchwing/patchwing.h"
 
 #include <cstddef>
 #include <memory>
@@ -18,8 +18,8 @@
 #include "flutter/runtime/dart_snapshot.h"
 #include "flutter/runtime/dart_vm.h"
 #include "flutter/shell/common/shell.h"
-#include "flutter/shell/common/shorebird/snapshots_data_handle.h"
-#include "flutter/shell/common/shorebird/updater.h"
+#include "flutter/shell/common/patchwing/snapshots_data_handle.h"
+#include "flutter/shell/common/patchwing/updater.h"
 #include "flutter/shell/common/switches.h"
 #include "fml/logging.h"
 #include "shell/platform/embedder/embedder.h"
@@ -111,9 +111,11 @@ void SetBaseSnapshot(fml::RefPtr<const DartSnapshot> base_vm_snapshot) {
   const uint8_t* insns_ptr = vm_snapshot->GetInstructionsMapping();
   intptr_t data_size = data_ptr ? Dart_SnapshotDataSize(data_ptr) : -1;
   intptr_t insns_size = insns_ptr ? Dart_SnapshotInstrSize(insns_ptr) : -1;
-  FML_LOG(INFO) << "[shorebird] SetBaseSnapshot mappings: "
+  FML_LOG(INFO) << "[patchwing] SetBaseSnapshot mappings: "
                 << "data_size=" << data_size << " insns_size=" << insns_size
                 << " total=" << (data_size + insns_size);
+
+  Patchwing_SetBaseSnapshots(data_ptr, insns_ptr, data_ptr, insns_ptr);
 }
 #endif  // SHOREBIRD_USE_INTERPRETER
 
@@ -161,31 +163,31 @@ std::string GetValueFromYaml(const std::string& yaml, const std::string& key) {
 bool ConfigureShorebird(const ShorebirdConfigArgs& args,
                         std::string& patch_path) {
   patch_path.clear();
-  auto shorebird_updater_dir_name = "shorebird_updater";
+  auto updater_dir_name = "patchwing_updater";
 
-  // Parse app id from shorebird.yaml
+  // Parse app id from patchwing.yaml
   std::string app_id = GetValueFromYaml(args.shorebird_yaml, "app_id");
   if (app_id.empty()) {
-    FML_LOG(ERROR) << "Shorebird updater: appid not found in shorebird.yaml";
+    FML_LOG(ERROR) << "Patchwing updater: appid not found in patchwing.yaml";
     return false;
   }
 
 #if FML_OS_ANDROID || FML_OS_IOS
   // The app's own sandbox, so nothing else writes here.
   auto code_cache_dir =
-      fml::paths::JoinPaths({args.code_cache_path, shorebird_updater_dir_name});
+      fml::paths::JoinPaths({args.code_cache_path, updater_dir_name});
   auto app_storage_dir = fml::paths::JoinPaths(
-      {args.app_storage_path, shorebird_updater_dir_name});
+      {args.app_storage_path, updater_dir_name});
 #else
   // Desktop directories are the user's, shared by every app they run.
   auto code_cache_dir = fml::paths::JoinPaths(
-      {args.code_cache_path, shorebird_updater_dir_name, app_id});
+      {args.code_cache_path, updater_dir_name, app_id});
   auto app_storage_dir = fml::paths::JoinPaths(
-      {args.app_storage_path, shorebird_updater_dir_name, app_id});
+      {args.app_storage_path, updater_dir_name, app_id});
 #endif
 
   fml::CreateDirectory(fml::paths::GetCachesDirectory(),
-                       {shorebird_updater_dir_name},
+                       {updater_dir_name},
                        fml::FilePermission::kReadWrite);
 
   // Combine version and version_code into a single string.
@@ -245,9 +247,9 @@ bool ConfigureShorebird(const ShorebirdConfigArgs& args,
   FML_LOG(INFO) << "Checking for active patch";
   patch_path = shorebird::Updater::Instance().ChooseBootPatch().code_path;
   if (!patch_path.empty()) {
-    FML_LOG(INFO) << "Shorebird updater: patch path: " << patch_path;
+    FML_LOG(INFO) << "Patchwing updater: patch path: " << patch_path;
   } else {
-    FML_LOG(INFO) << "Shorebird updater: no active patch.";
+    FML_LOG(INFO) << "Patchwing updater: no active patch.";
   }
 
   // Launch reporting does not happen here. IsolateSnapshotFromSettings in
@@ -324,7 +326,7 @@ void ApplyPatchToSettings(
   // Shell in the process: keep the release's paths unless the patch loads.
   // Same reporting as LoadPatchOrBase on desktop.
   if (!can_load(patch_path)) {
-    FML_LOG(ERROR) << "Shorebird: patch load failed, running base code "
+    FML_LOG(ERROR) << "Patchwing: patch load failed, running base code "
                       "instead of "
                    << patch_path;
     shorebird::Updater::Instance().ReportLaunchStart();

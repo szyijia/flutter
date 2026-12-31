@@ -1,5 +1,5 @@
 import("//flutter/common/config.gni")
-import("//flutter/shell/common/shorebird/build_rust_updater.gni")
+import("//flutter/shell/common/patchwing/build_rust_updater.gni")
 import("//flutter/testing/testing.gni")
 
 if (is_linux || is_win) {
@@ -27,7 +27,7 @@ source_set("snapshots_data_handle") {
 
 if (shorebird_updater_supported) {
   action("build_rust_updater") {
-    script = "//flutter/shell/common/shorebird/build_rust_updater.py"
+    script = "//flutter/shell/common/patchwing/build_rust_updater.py"
 
     # The stamp file gives Ninja a deterministic output to depend on, but
     # we also have to declare the actual static library so consumers
@@ -134,52 +134,6 @@ config("updater_c_api") {
   include_dirs = [ "//flutter" ]
 }
 
-# What the engine gives the Rust updater: patch signature checks on the
-# engine's BoringSSL, and on iOS, macOS and Android HTTP on the platform's
-# client (see http_client.h). A platform's client adds its sources here and
-# defines SHOREBIRD_PLATFORM_HTTP_CLIENT; without one, `http_request` is null.
-source_set("engine_callbacks") {
-  sources = [
-    "engine_callbacks.cc",
-    "engine_callbacks.h",
-    "http_client.h",
-  ]
-
-  public_configs = [ ":updater_c_api" ]
-  public_deps = [ "//flutter/third_party/boringssl" ]
-
-  if (is_ios || is_mac) {
-    sources += [ "http_client_apple.mm" ]
-    defines = [ "SHOREBIRD_PLATFORM_HTTP_CLIENT" ]
-    cflags_objcc = flutter_cflags_objcc
-    frameworks = [
-      "Foundation.framework",
-      "Security.framework",
-    ]
-  }
-
-  if (is_android) {
-    # The Java half is io/flutter/embedding/engine/ShorebirdHttpClient.java;
-    # JNI_OnLoad calls RegisterHttpClient.
-    sources += [
-      "http_client_android.cc",
-      "http_client_android.h",
-    ]
-    defines = [ "SHOREBIRD_PLATFORM_HTTP_CLIENT" ]
-    deps = [ "//flutter/fml" ]
-  }
-}
-
-# Fetches URLs through the engine's HTTP callback and prints what happened,
-# to build the TLS accept/reject table (see tls_matrix_urls.txt and
-# http_probe.dart). Outside enable_unittests so it builds for the iOS
-# simulator too.
-executable("shorebird_http_probe") {
-  testonly = true
-  sources = [ "http_probe.cc" ]
-  deps = [ ":engine_callbacks" ]
-}
-
 if (shorebird_updater_supported && is_apple) {
   # Keeps the Rust updater's internals out of Flutter.framework's and
   # FlutterMacOS.framework's export tables. Without it the framework exports
@@ -206,7 +160,6 @@ source_set("updater") {
   ]
 
   deps = [
-    ":engine_callbacks",
     "//flutter/fml",
   ]
 
@@ -223,10 +176,10 @@ source_set("updater") {
   }
 }
 
-source_set("shorebird") {
+source_set("patchwing") {
   sources = [
-    "shorebird.cc",
-    "shorebird.h",
+    "patchwing.cc",
+    "patchwing.h",
   ]
 
   public_deps = [ ":updater" ]
@@ -295,10 +248,9 @@ if (enable_unittests) {
     testonly = true
 
     sources = [
-      "engine_callbacks_unittests.cc",
       "launch_state_unittests.cc",
       "patch_cache_unittests.cc",
-      "shorebird_unittests.cc",
+      "patchwing_unittests.cc",
       "snapshots_data_handle_unittests.cc",
       "updater_unittests.cc",
     ]
@@ -308,14 +260,13 @@ if (enable_unittests) {
     }
 
     deps = [
-      ":engine_callbacks",
-      ":shorebird",
+      ":patchwing",
       ":shorebird_fixtures",
       ":snapshots_data_handle",
       ":updater",
       "//flutter/assets",
       "//flutter/runtime",
-      "//flutter/runtime/shorebird:patch_cache",
+      "//flutter/runtime/patchwing:patch_cache",
       "//flutter/shell/common",
       "//flutter/testing",
       "//flutter/testing:fixture_test",

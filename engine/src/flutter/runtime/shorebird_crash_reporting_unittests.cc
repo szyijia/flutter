@@ -10,7 +10,7 @@
 #include "flutter/fml/synchronization/waitable_event.h"
 #include "flutter/runtime/dart_vm.h"
 #include "flutter/shell/common/shell_test.h"
-#include "flutter/shell/common/shorebird/updater.h"
+#include "flutter/shell/common/patchwing/updater.h"
 #include "third_party/tonic/converter/dart_converter.h"
 
 // CREATE_NATIVE_ENTRY is leaky by design.

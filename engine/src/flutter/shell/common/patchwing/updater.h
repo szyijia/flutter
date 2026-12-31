@@ -15,7 +15,7 @@
 #include <string_view>
 #include <vector>
 
-#include "flutter/shell/common/shorebird/launch_state.h"
+#include "flutter/shell/common/patchwing/launch_state.h"
 
 namespace flutter {
 namespace shorebird {
@@ -83,7 +83,7 @@ struct AppConfig {
   /// Callbacks for iOS patch file access (can be null callbacks on Android).
   FileCallbacks file_callbacks;
 
-  /// YAML configuration from shorebird.yaml.
+  /// YAML configuration from patchwing.yaml.
   std::string yaml_config;
 
   /// The host app's bundle identifier (Android package name, iOS bundle ID).

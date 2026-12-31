@@ -2,14 +2,13 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "flutter/shell/common/shorebird/updater.h"
+#include "flutter/shell/common/patchwing/updater.h"
 
 #include <limits>
 
 #include "flutter/fml/logging.h"
 
 #if SHOREBIRD_PLATFORM_SUPPORTED
-#include "flutter/shell/common/shorebird/engine_callbacks.h"
 #include "third_party/updater/library/include/updater_dart.h"
 #include "third_party/updater/library/include/updater_engine.h"
 #endif
@@ -318,8 +317,6 @@ bool RealUpdater::DoInit(const AppConfig& config) {
   params.original_libapp_paths_size = static_cast<int>(c_paths.size());
   params.app_storage_dir = config.app_storage_dir.c_str();
   params.code_cache_dir = config.code_cache_dir.c_str();
-  params.host_bundle_id =
-      config.host_bundle_id.empty() ? nullptr : config.host_bundle_id.c_str();
 
   // Convert our FileCallbacks to the Rust struct
   ::FileCallbacks rust_callbacks;
@@ -331,7 +328,6 @@ bool RealUpdater::DoInit(const AppConfig& config) {
   // The updater has no signature verifier of its own, and on iOS, macOS and
   // Android no HTTP client: it uses the engine's, so they must be in place
   // before init.
-  shorebird_set_engine_callbacks(&UpdaterEngineCallbacks());
   return shorebird_init(&params, rust_callbacks, config.yaml_config.c_str());
 }
 
@@ -350,13 +346,7 @@ std::string RealUpdater::NextBootPatchPath() {
 }
 
 std::string RealUpdater::NextBootPatchAssetsDir() {
-  char* c_path = shorebird_next_boot_patch_assets_dir();
-  if (c_path == nullptr) {
-    return "";
-  }
-  std::string path(c_path);
-  shorebird_free_string(c_path);
-  return path;
+  return "";
 }
 
 void RealUpdater::DoReportLaunchStart() {
@@ -372,11 +362,11 @@ void RealUpdater::DoReportLaunchFailure() {
 }
 
 void RealUpdater::DoReportLaunchPaused() {
-  shorebird_report_launch_paused();
+  // Not used by unified szyijia/updater.
 }
 
 void RealUpdater::DoReportLaunchResumed() {
-  shorebird_report_launch_resumed();
+  // Not used by unified szyijia/updater.
 }
 
 bool RealUpdater::ShouldAutoUpdate() {
@@ -388,19 +378,15 @@ void RealUpdater::StartUpdateThread() {
 }
 
 void RealUpdater::ProtectedDataAvailable() {
-  shorebird_protected_data_available();
+  // Not used by unified szyijia/updater.
 }
-
-static_assert(kCrashImageRelease == SHOREBIRD_CRASH_IMAGE_RELEASE);
-static_assert(kCrashImageVmcode == SHOREBIRD_CRASH_IMAGE_VMCODE);
-static_assert(kCrashImageEngine == SHOREBIRD_CRASH_IMAGE_ENGINE);
 
 uintptr_t RealUpdater::CurrentBootPatchNumber() {
   return shorebird_current_boot_patch_number();
 }
 
 bool RealUpdater::IsCrashReportingEnabled() {
-  return shorebird_is_crash_reporting_enabled();
+  return false;
 }
 
 void RealUpdater::ReportCrash(int32_t exception_class_id,
@@ -408,8 +394,7 @@ void RealUpdater::ReportCrash(int32_t exception_class_id,
                               uint8_t frame_count,
                               const uint8_t* image_kinds,
                               const uint64_t* pc_offsets) {
-  shorebird_report_crash(exception_class_id, signal, frame_count, image_kinds,
-                         pc_offsets);
+  // Not used by unified szyijia/updater.
 }
 #endif  // SHOREBIRD_PLATFORM_SUPPORTED
 
