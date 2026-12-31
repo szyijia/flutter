@@ -69,13 +69,13 @@ Future<void> testWithShorebirdProject(String name,
         projectDirectory.pubspecFile.writeAsStringSync('''
 ${projectDirectory.pubspecFile.readAsStringSync()}
   assets:
-    - shorebird.yaml
+    - patchwing.yaml
 ''');
 
         File(
           path.join(
             projectDirectory.path,
-            'shorebird.yaml',
+            'patchwing.yaml',
           ),
         ).writeAsStringSync('''
 app_id: "123"
@@ -100,7 +100,7 @@ extension ShorebirdProjectDirectoryOnDirectory on Directory {
       );
 
   File get shorebirdFile => File(
-        path.join(this.path, 'shorebird.yaml'),
+        path.join(this.path, 'patchwing.yaml'),
       );
 
   YamlMap get shorebirdYaml =>
@@ -257,7 +257,7 @@ $flavors
         'apk-extracted',
         'assets',
         'flutter_assets',
-        'shorebird.yaml',
+        'patchwing.yaml',
       ),
     ).readAsStringSync();
     return loadYaml(yamlString) as YamlMap;
@@ -273,7 +273,7 @@ $flavors
         'Frameworks',
         'App.framework',
         'flutter_assets',
-        'shorebird.yaml',
+        'patchwing.yaml',
       ),
     ).readAsStringSync();
     return loadYaml(yamlString) as YamlMap;

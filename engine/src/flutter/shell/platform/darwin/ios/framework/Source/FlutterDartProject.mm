@@ -14,7 +14,7 @@
 #include "flutter/common/constants.h"
 #include "flutter/fml/build_config.h"
 #include "flutter/fml/paths.h"
-#include "flutter/shell/common/shorebird/shorebird.h"
+#include "flutter/shell/common/patchwing/patchwing.h"
 #include "flutter/shell/common/switches.h"
 #import "flutter/shell/platform/darwin/common/InternalFlutterSwiftCommon/InternalFlutterSwiftCommon.h"
 #include "flutter/shell/platform/darwin/common/command_line.h"
@@ -39,6 +39,53 @@ static BOOL DoesHardwareSupportWideGamut() {
     result = [device supportsFamily:MTLGPUFamilyApple2];
   });
   return result;
+}
+
+// Returns the patch server URL from patchwing.yaml (`base_url:`), or the default server.
+static NSString* PatchwingBaseURLFromYaml(NSString* yaml) {
+  NSString* base_url = @"https://api.patchwing.net";
+  NSCharacterSet* trim = [NSCharacterSet characterSetWithCharactersInString:@" \t\"'"];
+  for (NSString* line in [yaml componentsSeparatedByCharactersInSet:NSCharacterSet
+                                                                        .newlineCharacterSet]) {
+    if (![line hasPrefix:@"base_url:"]) {
+      continue;
+    }
+    NSString* value = [[line substringFromIndex:@"base_url:".length]
+        stringByTrimmingCharactersInSet:trim];
+    if (value.length > 0) {
+      base_url = value;
+    }
+  }
+  while ([base_url hasSuffix:@"/"]) {
+    base_url = [base_url substringToIndex:base_url.length - 1];
+  }
+  return base_url;
+}
+
+// iOS only asks the user for an app's network ("Wireless Data") permission when the app uses
+// Apple's networking stack. The updater uses its own sockets, which fail with ENETDOWN until the
+// app is allowed onto the network and never trigger the prompt, so a fresh install on e.g. a
+// mainland-China iPhone would silently never receive patches. Make one lightweight URLSession
+// request to the configured patch server at launch so iOS shows the prompt.
+static void PatchwingRequestNetworkPermission(NSString* yaml) {
+  static dispatch_once_t once_token = 0;
+  dispatch_once(&once_token, ^{
+    NSURL* url = [NSURL URLWithString:[PatchwingBaseURLFromYaml(yaml)
+                                          stringByAppendingString:@"/healthz"]];
+    if (url == nil) {
+      return;
+    }
+    NSURLSessionConfiguration* configuration =
+        NSURLSessionConfiguration.ephemeralSessionConfiguration;
+    configuration.timeoutIntervalForRequest = 10;
+    NSURLSession* session = [NSURLSession sessionWithConfiguration:configuration];
+    NSMutableURLRequest* request = [NSMutableURLRequest requestWithURL:url];
+    request.HTTPMethod = @"HEAD";
+    [[session dataTaskWithRequest:request
+                completionHandler:^(NSData* data, NSURLResponse* response, NSError* error){
+                }] resume];
+    [session finishTasksAndInvalidate];
+  });
 }
 
 flutter::Settings FLTDefaultSettingsForBundle(NSBundle* bundle, NSProcessInfo* processInfoOrNil) {
@@ -165,10 +212,10 @@ flutter::Settings FLTDefaultSettingsForBundle(NSBundle* bundle, NSProcessInfo* p
   // See
   // https://developer.apple.com/library/archive/documentation/FileManagement/Conceptual/FileSystemProgrammingGuide/FileSystemOverview/FileSystemOverview.html#//apple_ref/doc/uid/TP40010672-CH2-SW13
   // /private/var/mobile/Containers/Data/Application/264477BF-6E38-47C9-AAD9-532BB842F197/Library/Application
-  // Support/shorebird/shorebird_updater
+  // Support/patchwing/patchwing_updater
   std::string cache_path =
-      fml::paths::JoinPaths({getenv("HOME"), "Library/Application Support/shorebird"});
-  NSURL* shorebirdYamlPath = [NSURL URLWithString:@"shorebird.yaml"
+      fml::paths::JoinPaths({getenv("HOME"), "Library/Application Support/patchwing"});
+  NSURL* shorebirdYamlPath = [NSURL URLWithString:@"patchwing.yaml"
                                     relativeToURL:[NSURL fileURLWithPath:assetsPath]];
   NSString* appVersion = [mainBundle objectForInfoDictionaryKey:@"CFBundleShortVersionString"];
   NSString* appBuildNumber = [mainBundle objectForInfoDictionaryKey:@"CFBundleVersion"];
@@ -181,8 +228,9 @@ flutter::Settings FLTDefaultSettingsForBundle(NSBundle* bundle, NSProcessInfo* p
     //   between releases and data that does not. iOS does not make this distinction.
     flutter::ConfigureShorebird(cache_path, cache_path, settings, shorebirdYamlContents.UTF8String,
                                 appVersion.UTF8String, appBuildNumber.UTF8String);
+    PatchwingRequestNetworkPermission(shorebirdYamlContents);
   } else {
-    NSLog(@"Failed to find shorebird.yaml, not starting updater.");
+    NSLog(@"Failed to find patchwing.yaml, not starting updater.");
   }
 
   // Domain network configuration

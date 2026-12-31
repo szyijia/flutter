@@ -160,7 +160,7 @@ source_set("flutter_windows_source") {
     ":flutter_windows_headers",
     "//flutter/fml",
     "//flutter/impeller/renderer/backend/gles",
-    "//flutter/shell/common/shorebird",
+    "//flutter/shell/common/patchwing",
     "//flutter/shell/platform/common:common_cpp",
     "//flutter/shell/platform/common:common_cpp_input",
     "//flutter/shell/platform/common:common_cpp_isolate_scope",
