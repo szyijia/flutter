@@ -68,16 +68,6 @@ Dart_Isolate CreateIsolateGroupFromSnapshot(
     Dart_IsolateFlags* flags,
     char** error) {
   const auto& snapshot = (*isolate_group_data)->GetIsolateSnapshot();
-  Dart_IsolateFlags default_flags;
-  if (flags == nullptr) {
-    Dart_IsolateFlagsInitialize(&default_flags);
-    flags = &default_flags;
-  }
-  flags->base_snapshot_data = snapshot->GetBaseDataMapping();
-  flags->base_snapshot_instructions = snapshot->GetBaseInstructionsMapping();
-  flags->link_header = snapshot->GetLinkHeaderMapping();
-  flags->link_header_size =
-      static_cast<intptr_t>(snapshot->GetLinkHeaderSize());
   return Dart_CreateIsolateGroup(
       (*isolate_group_data)->GetAdvisoryScriptURI().c_str(),
       (*isolate_group_data)->GetAdvisoryScriptEntrypoint().c_str(),
