@@ -78,7 +78,6 @@ static void ObserveShorebirdProtectedData() {
                     usingBlock:notify];
   });
 }
-#endif  // !FLUTTER_JIT_RUNTIME
 
 // Returns the patch server URL from patchwing.yaml (`base_url:`), or the default server.
 static NSString* PatchwingBaseURLFromYaml(NSString* yaml) {
@@ -126,6 +125,7 @@ static void PatchwingRequestNetworkPermission(NSString* yaml) {
     [session finishTasksAndInvalidate];
   });
 }
+#endif  // !FLUTTER_JIT_RUNTIME
 
 flutter::Settings FLTDefaultSettingsForBundle(NSBundle* bundle, NSProcessInfo* processInfoOrNil) {
   auto command_line = flutter::CommandLineFromNSProcessInfo(processInfoOrNil);
