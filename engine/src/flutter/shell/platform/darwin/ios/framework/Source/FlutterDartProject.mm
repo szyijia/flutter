@@ -14,9 +14,8 @@
 #include "flutter/common/constants.h"
 #include "flutter/fml/build_config.h"
 #include "flutter/fml/paths.h"
-#include "flutter/shell/common/patchwing/shorebird.h"
+#include "flutter/shell/common/patchwing/patchwing.h"
 #include "flutter/shell/common/patchwing/updater.h"
-    PatchwingRequestNetworkPermission(shorebirdYamlContents);
 #include "flutter/shell/common/switches.h"
 #import "flutter/shell/platform/darwin/common/InternalFlutterSwiftCommon/InternalFlutterSwiftCommon.h"
 #include "flutter/shell/platform/darwin/common/command_line.h"
@@ -79,7 +78,6 @@ static void ObserveShorebirdProtectedData() {
                     usingBlock:notify];
   });
 }
-#endif  // !FLUTTER_JIT_RUNTIME
 
 // Returns the patch server URL from patchwing.yaml (`base_url:`), or the default server.
 static NSString* PatchwingBaseURLFromYaml(NSString* yaml) {
@@ -127,6 +125,7 @@ static void PatchwingRequestNetworkPermission(NSString* yaml) {
     [session finishTasksAndInvalidate];
   });
 }
+#endif  // !FLUTTER_JIT_RUNTIME
 
 flutter::Settings FLTDefaultSettingsForBundle(NSBundle* bundle, NSProcessInfo* processInfoOrNil) {
   auto command_line = flutter::CommandLineFromNSProcessInfo(processInfoOrNil);

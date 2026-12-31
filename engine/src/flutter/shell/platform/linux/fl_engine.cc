@@ -11,7 +11,7 @@
 
 #include "flutter/common/constants.h"
 #include "flutter/fml/logging.h"
-#include "flutter/shell/common/patchwing/shorebird.h"
+#include "flutter/shell/common/patchwing/patchwing.h"
 #include "flutter/shell/platform/common/engine_switches.h"
 #include "flutter/shell/platform/embedder/embedder.h"
 #include "flutter/shell/platform/linux/fl_accessibility_handler.h"
