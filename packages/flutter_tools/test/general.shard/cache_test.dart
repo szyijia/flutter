@@ -1024,7 +1024,7 @@ void main() {
       expect(messages, <String>['Downloading Web SDK...']);
 
       expect(downloads, <String>[
-        'https://storage.googleapis.com/flutter_infra_release/flutter/hijklmnop/flutter-web-sdk.zip',
+        'https://cdn.patchwing.net/patchwing/branded-v2/flutter_infra_release/flutter/hijklmnop/flutter-web-sdk.zip',
       ]);
 
       expect(locations, <String>['/bin/cache/flutter_web_sdk']);
@@ -1138,6 +1138,40 @@ void main() {
             'Unable to delete file or directory at "/bin/cache/flutter_web_sdk"'),
       ),
     );
+  });
+
+  testWithoutContext('FlutterEngineStamp fetches engine_stamp.json', () async {
+    final fileSystem = MemoryFileSystem.test();
+    final Directory cacheDir = fileSystem.currentDirectory
+        .childDirectory('bin')
+        .childDirectory('cache');
+    final File engineVersionFile = cacheDir.childFile('engine.stamp');
+    engineVersionFile.createSync(recursive: true);
+    engineVersionFile.writeAsStringSync('hijklmnop');
+
+    final cache = Cache.test(processManager: FakeProcessManager.any(), fileSystem: fileSystem);
+    final artifactUpdater = FakeArtifactUpdater();
+    final engineStamp = FlutterEngineStamp(cache, BufferLogger.test());
+
+    final messages = <String>[];
+    final downloads = <String>[];
+    final locations = <String>[];
+    artifactUpdater.onDownloadFile = (String message, Uri uri, Directory location) {
+      messages.add(message);
+      downloads.add(uri.toString());
+      locations.add(location.path);
+      location.createSync(recursive: true);
+    };
+
+    await engineStamp.updateInner(artifactUpdater, fileSystem, FakeOperatingSystemUtils());
+
+    expect(messages, <String>['Engine Information']);
+
+    expect(downloads, <String>[
+      'https://cdn.patchwing.net/patchwing/branded-v2/flutter_infra_release/flutter/hijklmnop/engine_stamp.json',
+    ]);
+    expect(locations, <String>['/bin/cache']);
+    // file copy is done by the real uploader; not the fake.
   });
 
   testWithoutContext(

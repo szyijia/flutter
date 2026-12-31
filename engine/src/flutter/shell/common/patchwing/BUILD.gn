@@ -1,0 +1,137 @@
+import("//flutter/common/config.gni")
+import("//flutter/shell/common/patchwing/build_rust_updater.gni")
+import("//flutter/testing/testing.gni")
+
+source_set("snapshots_data_handle") {
+  sources = [
+    "snapshots_data_handle.cc",
+    "snapshots_data_handle.h",
+  ]
+
+  deps = [
+    "//flutter/fml",
+    "//flutter/runtime",
+    "//flutter/runtime:libdart",
+    "//flutter/shell/common",
+  ]
+}
+
+if (shorebird_updater_supported) {
+  action("build_rust_updater") {
+    script = "//flutter/shell/common/patchwing/build_rust_updater.py"
+
+    _stamp =
+        "$target_gen_dir/rust_updater_${shorebird_updater_rust_target}.stamp"
+    outputs = [
+      _stamp,
+      shorebird_updater_output_lib,
+    ]
+
+    args = [
+      "--rust-target",
+      shorebird_updater_rust_target,
+      "--manifest-dir",
+      rebase_path("$shorebird_updater_dir", root_build_dir),
+      "--target-dir",
+      rebase_path("$shorebird_updater_target_dir", root_build_dir),
+      "--output-lib",
+      rebase_path("$shorebird_updater_output_lib", root_build_dir),
+      "--stamp",
+      rebase_path(_stamp, root_build_dir),
+    ]
+
+    if (is_android) {
+      args += [
+        "--ndk-path",
+        rebase_path(android_ndk_root, root_build_dir),
+        "--android-api-level",
+        "$android_api_level",
+      ]
+    }
+
+    if (is_ios) {
+      args += [
+        "--ios-deployment-target",
+        ios_deployment_target,
+      ]
+    }
+
+    if (is_mac) {
+      args += [
+        "--mac-deployment-target",
+        mac_deployment_target,
+      ]
+    }
+
+    inputs = [
+      "$shorebird_updater_dir/Cargo.toml",
+      "$shorebird_updater_dir/Cargo.lock",
+      "$shorebird_updater_dir/library/Cargo.toml",
+      "$shorebird_updater_dir/library/build.rs",
+      "$shorebird_updater_dir/library/cbindgen_dart.toml",
+      "$shorebird_updater_dir/library/cbindgen_engine.toml",
+      "$shorebird_updater_dir/library/.cargo/config.toml",
+    ]
+    inputs += shorebird_updater_rs_sources
+  }
+}
+
+config("updater_c_api") {
+  include_dirs = [ "//flutter" ]
+}
+
+source_set("updater") {
+  public_configs = [ ":updater_c_api" ]
+
+  if (shorebird_updater_supported) {
+    deps = [ ":build_rust_updater" ]
+    libs = [ shorebird_updater_output_lib ]
+
+    if (is_win) {
+      libs += [ "userenv.lib" ]
+    }
+  }
+}
+
+source_set("patchwing") {
+  sources = [
+    "patchwing.cc",
+    "patchwing.h",
+  ]
+
+  public_deps = [ ":updater" ]
+
+  deps = [
+    ":snapshots_data_handle",
+    "//flutter/fml",
+    "//flutter/runtime",
+    "//flutter/runtime:libdart",
+    "//flutter/shell/common",
+    "//flutter/shell/platform/embedder:embedder_headers",
+  ]
+
+  include_dirs = [ "//flutter/updater" ]
+}
+
+if (enable_unittests) {
+  test_fixtures("shorebird_fixtures") {
+    fixtures = []
+  }
+
+  executable("shorebird_unittests") {
+    testonly = true
+
+    sources = [
+      "snapshots_data_handle_unittests.cc",
+    ]
+
+    deps = [
+      ":patchwing",
+      ":shorebird_fixtures",
+      ":snapshots_data_handle",
+      "//flutter/runtime",
+      "//flutter/testing",
+      "//flutter/testing:fixture_test",
+    ]
+  }
+}

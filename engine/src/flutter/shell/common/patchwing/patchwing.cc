@@ -1,5 +1,5 @@
 
-#include "flutter/shell/common/shorebird/shorebird.h"
+#include "flutter/shell/common/patchwing/patchwing.h"
 
 #include <cstddef>
 #include <memory>
@@ -18,13 +18,13 @@
 #include "flutter/runtime/dart_snapshot.h"
 #include "flutter/runtime/dart_vm.h"
 #include "flutter/shell/common/shell.h"
-#include "flutter/shell/common/shorebird/snapshots_data_handle.h"
+#include "flutter/shell/common/patchwing/snapshots_data_handle.h"
 #include "flutter/shell/common/switches.h"
 #include "fml/logging.h"
 #include "shell/platform/embedder/embedder.h"
 #include "third_party/dart/runtime/include/dart_tools_api.h"
 
-#include "third_party/updater/library/include/updater.h"
+#include "third_party/updater/library/include/updater_engine.h"
 
 // Namespaced to avoid Google style warnings.
 namespace flutter {
@@ -57,7 +57,32 @@ void SetBaseSnapshot(Settings& settings) {
   // the mappings alive.
   vm_snapshot = DartSnapshot::VMSnapshotFromSettings(settings);
   isolate_snapshot = DartSnapshot::IsolateSnapshotFromSettings(settings);
-  Shorebird_SetBaseSnapshots(isolate_snapshot->GetDataMapping(),
+
+  // Per-mapping observability for the base snapshot. Logged at every app boot
+  // so customer syslogs include the exact sizes the on-device base reader
+  // exposes — directly comparable to the host's `aot_tools dump_blobs`
+  // extraction the patch was generated against.
+  const uint8_t* vm_data_ptr = vm_snapshot->GetDataMapping();
+  const uint8_t* iso_data_ptr = isolate_snapshot->GetDataMapping();
+  const uint8_t* vm_insns_ptr = vm_snapshot->GetInstructionsMapping();
+  const uint8_t* iso_insns_ptr = isolate_snapshot->GetInstructionsMapping();
+  intptr_t vm_data_size =
+      vm_data_ptr ? Dart_SnapshotDataSize(vm_data_ptr) : -1;
+  intptr_t iso_data_size =
+      iso_data_ptr ? Dart_SnapshotDataSize(iso_data_ptr) : -1;
+  intptr_t vm_insns_size =
+      vm_insns_ptr ? Dart_SnapshotInstrSize(vm_insns_ptr) : -1;
+  intptr_t iso_insns_size =
+      iso_insns_ptr ? Dart_SnapshotInstrSize(iso_insns_ptr) : -1;
+  FML_LOG(INFO) << "[patchwing] SetBaseSnapshot mappings: "
+                << "vm_data_size=" << vm_data_size
+                << " iso_data_size=" << iso_data_size
+                << " vm_insns_size=" << vm_insns_size
+                << " iso_insns_size=" << iso_insns_size << " total="
+                << (vm_data_size + iso_data_size + vm_insns_size +
+                    iso_insns_size);
+
+  Patchwing_SetBaseSnapshots(isolate_snapshot->GetDataMapping(),
                              isolate_snapshot->GetInstructionsMapping(),
                              vm_snapshot->GetDataMapping(),
                              vm_snapshot->GetInstructionsMapping());
@@ -84,7 +109,7 @@ FileCallbacks ShorebirdFileCallbacks() {
 bool ConfigureShorebird(const ShorebirdConfigArgs& args,
                         std::string& patch_path) {
   patch_path = args.release_app_library_path;
-  auto shorebird_updater_dir_name = "shorebird_updater";
+  auto updater_dir_name = "patchwing_updater";
 
   auto code_cache_dir = fml::paths::JoinPaths(
       {std::move(args.code_cache_path), shorebird_updater_dir_name});
@@ -92,7 +117,7 @@ bool ConfigureShorebird(const ShorebirdConfigArgs& args,
       {std::move(args.app_storage_path), shorebird_updater_dir_name});
 
   fml::CreateDirectory(fml::paths::GetCachesDirectory(),
-                       {shorebird_updater_dir_name},
+                       {updater_dir_name},
                        fml::FilePermission::kReadWrite);
 
   bool init_result;
@@ -131,9 +156,9 @@ bool ConfigureShorebird(const ShorebirdConfigArgs& args,
   if (c_active_path != NULL) {
     patch_path = c_active_path;
     shorebird_free_string(c_active_path);
-    FML_LOG(INFO) << "Shorebird updater: patch path: " << patch_path;
+    FML_LOG(INFO) << "Patchwing updater: patch path: " << patch_path;
   } else {
-    FML_LOG(INFO) << "Shorebird updater: no active patch.";
+    FML_LOG(INFO) << "Patchwing updater: no active patch.";
   }
 
   // We are careful only to report a launch start in the case where it's the
@@ -156,11 +181,11 @@ bool ConfigureShorebird(const ShorebirdConfigArgs& args,
   shorebird_report_launch_start();
 
   if (shorebird_should_auto_update()) {
-    FML_LOG(INFO) << "Starting Shorebird update";
+    FML_LOG(INFO) << "Starting Patchwing update";
     shorebird_start_update_thread();
   } else {
     FML_LOG(INFO)
-        << "Shorebird auto_update disabled, not checking for updates.";
+        << "Patchwing auto_update disabled, not checking for updates.";
   }
 
   return true;
@@ -172,22 +197,22 @@ void ConfigureShorebird(std::string code_cache_path,
                         const std::string& shorebird_yaml,
                         const std::string& version,
                         const std::string& version_code) {
-  // If you are crashing here, you probably are running Shorebird in a Debug
+  // If you are crashing here, you probably are running Patchwing in a Debug
   // config, where the AOT snapshot won't be linked into the process, and thus
   // lookups will fail.  Change your Scheme to Release to fix:
   // https://github.com/flutter/flutter/wiki/Debugging-the-engine#debugging-ios-builds-with-xcode
   FML_CHECK(DartSnapshot::VMSnapshotFromSettings(settings))
-      << "XCode Scheme must be set to Release to use Shorebird";
+      << "XCode Scheme must be set to Release to use Patchwing";
 
-  auto shorebird_updater_dir_name = "shorebird_updater";
+  auto updater_dir_name = "patchwing_updater";
 
   auto code_cache_dir = fml::paths::JoinPaths(
-      {std::move(code_cache_path), shorebird_updater_dir_name});
+      {std::move(code_cache_path), updater_dir_name});
   auto app_storage_dir = fml::paths::JoinPaths(
-      {std::move(app_storage_path), shorebird_updater_dir_name});
+      {std::move(app_storage_path), updater_dir_name});
 
   fml::CreateDirectory(fml::paths::GetCachesDirectory(),
-                       {shorebird_updater_dir_name},
+                       {updater_dir_name},
                        fml::FilePermission::kReadWrite);
 
   bool init_result;
@@ -231,7 +256,7 @@ void ConfigureShorebird(std::string code_cache_path,
   if (c_active_path != NULL) {
     std::string active_path = c_active_path;
     shorebird_free_string(c_active_path);
-    FML_LOG(INFO) << "Shorebird updater: active path: " << active_path;
+    FML_LOG(INFO) << "Patchwing updater: active path: " << active_path;
 
 #if SHOREBIRD_USE_INTERPRETER
     // On iOS we add the patch to the front of the list instead of clearing
@@ -244,7 +269,7 @@ void ConfigureShorebird(std::string code_cache_path,
     settings.application_library_path.emplace_back(active_path);
 #endif
   } else {
-    FML_LOG(INFO) << "Shorebird updater: no active patch.";
+    FML_LOG(INFO) << "Patchwing updater: no active patch.";
   }
 
   // We are careful only to report a launch start in the case where it's the
@@ -267,11 +292,11 @@ void ConfigureShorebird(std::string code_cache_path,
   shorebird_report_launch_start();
 
   if (shorebird_should_auto_update()) {
-    FML_LOG(INFO) << "Starting Shorebird update";
+    FML_LOG(INFO) << "Starting Patchwing update";
     shorebird_start_update_thread();
   } else {
     FML_LOG(INFO)
-        << "Shorebird auto_update disabled, not checking for updates.";
+        << "Patchwing auto_update disabled, not checking for updates.";
   }
 }
 

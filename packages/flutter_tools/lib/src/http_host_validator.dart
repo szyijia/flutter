@@ -11,11 +11,11 @@ import 'doctor_validator.dart';
 import 'features.dart';
 
 /// Common Flutter HTTP hosts.
-const String kCloudHost = 'https://storage.googleapis.com/';
-const String kCocoaPods = 'https://cocoapods.org/';
-const String kGitHub = 'https://github.com/';
-const String kMaven = 'https://maven.google.com/';
-const String kPubDev = 'https://pub.dev/';
+const kCloudHost = 'https://cdn.patchwing.net/patchwing/branded-v2/';
+const kCocoaPods = 'https://cocoapods.org/';
+const kGitHub = 'https://github.com/';
+const kMaven = 'https://maven.google.com/';
+const kPubDev = 'https://pub.dev/';
 
 // Overridable environment variables.
 const String kPubDevOverride = 'PUB_HOSTED_URL'; // https://dart.dev/tools/pub/environment-variables
