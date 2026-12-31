@@ -2,14 +2,15 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "flutter/runtime/shorebird/patch_cache.h"
+#include "flutter/runtime/patchwing/patch_cache.h"
 
 #include <mutex>
 #include <utility>
 
 #include "flutter/fml/logging.h"
 #include "flutter/fml/mapping.h"
-#include "flutter/shell/common/shorebird/updater.h"
+#include "flutter/runtime/patchwing/patch_mapping.h"
+#include "flutter/shell/common/patchwing/updater.h"
 #include "third_party/dart/runtime/include/dart_api.h"
 
 namespace flutter {
@@ -26,21 +27,9 @@ std::shared_ptr<PatchCacheEntry> PatchCacheEntry::Create(
     return nullptr;
   }
 
-  // The offset is the link header's size rounded up to a page. The header
-  // itself is copied out here and handed to the VM per isolate group, so the
-  // file mapping can be dropped once the ELF is loaded.
-  int elf_file_offset = Shorebird_LinkHeaderOffset(
-      elf_mapping->GetMapping(), static_cast<intptr_t>(elf_mapping->GetSize()));
-  if (elf_file_offset < 0 ||
-      static_cast<size_t>(elf_file_offset) >= elf_mapping->GetSize()) {
-    FML_LOG(ERROR) << "Invalid link header offset in patch at " << path;
-    return nullptr;
-  }
+  int elf_file_offset = Patchwing_ReadLinkHeader(elf_mapping->GetMapping(),
+                                                 elf_mapping->GetSize());
   std::shared_ptr<const fml::Mapping> link_header;
-  if (elf_file_offset > 0) {
-    link_header = std::make_shared<fml::MallocMapping>(fml::MallocMapping::Copy(
-        elf_mapping->GetMapping(), static_cast<size_t>(elf_file_offset)));
-  }
 
   const char* error = nullptr;
   // One data blob and one text blob. The VM isolate folded into the isolate

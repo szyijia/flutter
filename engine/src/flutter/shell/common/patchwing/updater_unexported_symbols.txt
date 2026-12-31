@@ -8,16 +8,13 @@
 #
 # The engine-facing shorebird_* C API (third_party/updater/library/include/
 # updater_engine.h), which the engine calls directly.
-_shorebird_set_engine_callbacks
 _shorebird_should_auto_update
+_shorebird_validate_next_boot_patch
 _shorebird_next_boot_patch_path
 _shorebird_start_update_thread
 _shorebird_report_launch_start
-_shorebird_report_launch_paused
-_shorebird_report_launch_resumed
 _shorebird_report_launch_failure
 _shorebird_report_launch_success
-_shorebird_protected_data_available
 #
 # Rust mangled symbols, v0 mangling (_R...) and legacy mangling
 # (_ZN...17h<16 hex digits>E), depending on the Rust toolchain.

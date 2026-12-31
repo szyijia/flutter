@@ -252,7 +252,7 @@ int _checkLinux(String outPath, String nmPath, Iterable<String> builds) {
 /// at runtime, the only updater symbols a release engine may export. Android
 /// exports them through shell/platform/android/android_exports.lst; iOS hides
 /// the rest of the updater through
-/// shell/common/shorebird/updater_unexported_symbols.txt.
+/// shell/common/patchwing/updater_unexported_symbols.txt.
 const Set<String> shorebirdUpdaterExports = <String>{
   'shorebird_init',
   'shorebird_free_string',

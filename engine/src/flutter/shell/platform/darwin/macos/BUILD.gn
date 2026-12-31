@@ -6,7 +6,7 @@ assert(is_mac)
 
 import("//build/config/darwin/darwin_sdk.gni")
 import("//flutter/build/zip_bundle.gni")
-import("//flutter/shell/common/shorebird/build_rust_updater.gni")
+import("//flutter/shell/common/patchwing/build_rust_updater.gni")
 import("//flutter/shell/gpu/gpu.gni")
 import("//flutter/shell/platform/darwin/common/framework_common.gni")
 import("//flutter/shell/platform/glfw/config.gni")
@@ -146,7 +146,7 @@ source_set("flutter_framework_source") {
     ":macos_gpu_configuration",
     "//flutter/flow",
     "//flutter/fml",
-    "//flutter/shell/common/shorebird",
+    "//flutter/shell/common/patchwing",
     "//flutter/shell/platform/common:common_cpp_accessibility",
     "//flutter/shell/platform/common:common_cpp_core",
     "//flutter/shell/platform/common:common_cpp_enums",
@@ -192,7 +192,7 @@ shared_library("flutter_framework_dylib") {
 
   # Shorebird: hide the Rust updater's internals from the framework's exports.
   if (shorebird_updater_supported) {
-    configs += [ "//flutter/shell/common/shorebird:updater_unexported_symbols" ]
+    configs += [ "//flutter/shell/common/patchwing:updater_unexported_symbols" ]
   }
 }
 
